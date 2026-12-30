@@ -1,12 +1,43 @@
 # API contract used by the frontend
 
-Status: **proposal from the frontend (Step 11), to confirm in backend Step 8.**
-Source: spec D6 §1–3 and the backend domain (`taxonomy`, `knowledge`, `access`).
+Status: agreed for the endpoints the backend has built (see the index below); a proposal for the rest.
+Source: spec D6 §1–3 and the backend domain (`taxonomy`, `knowledge`, `access`, `ingestion`, `assistant`, `audit`, `trust`).
 The frontend checks every response against these shapes (Zod in `frontend/src/features/*/api.ts`), so a change here must be made on both sides.
 The mock API in `frontend/src/mocks/` implements this contract.
 
 All paths are under `/api` and need `Authorization: Bearer <Keycloak access token>`.
 JSON names are camelCase. Enum values are the Java enum names. Times are ISO-8601 UTC strings.
+
+## Endpoint index
+
+Status on 2026-12-30. "Built" means the backend serves it and the frontend was checked against it
+in a browser; "Proposed" means only the frontend mock serves it so far.
+
+| Method | Path | Purpose | Who | Backend | Frontend (where it is called) |
+|---|---|---|---|---|---|
+| GET | `/me` | The signed-in user, roles, clearance | everyone | Built | `features/me/me.ts` |
+| GET | `/items?status=&page=&size=` | Items the user may see, paged | everyone | Built | `features/items/api.ts` (`useItems`) |
+| GET | `/items/{id}` | One item with its versions and policy | everyone | Built | `features/items/api.ts` (`useItem`) |
+| POST | `/items` | New draft (201) | author | Built | `useCreateItem` |
+| PUT | `/items/{id}` | Update a draft, or start a new version of a published item | author | Built | `useUpdateItem` |
+| POST | `/items/{id}/submit` | Draft → in review | owner | Built | `useItemTransition` |
+| POST | `/items/{id}/approve` | In review → published | reviewer | Built | `useItemTransition` |
+| POST | `/items/{id}/reject` | In review → draft (send back) | reviewer | Built | `useItemTransition` |
+| GET | `/reviews?page=&size=` | Items waiting for this reviewer | reviewer | Built | `useReviews` |
+| GET | `/types` | Knowledge types the user may use | everyone | Built | `features/types/api.ts` (`useTypes`) |
+| POST | `/items/{id}/files` | Upload a file (202 + job id) | author | Built | `features/ingestion/api.ts` (`useUploadFile`) |
+| GET | `/items/{id}/ingestions` | The item's ingestion jobs | everyone | Built | `useItemIngestions` (polled) |
+| GET | `/ingestions/{jobId}` | One ingestion job | everyone | Built | (not used yet) |
+| POST | `/ask` | Streamed answer (`text/event-stream`) | everyone | Built | `features/ask/askStream.ts` |
+| GET | `/departments` | Departments with type counts | admin | Proposed | `features/admin/api.ts` (`useDepartments`) |
+| POST | `/departments/{id}/types` | New knowledge type (201) | admin | Proposed | `useCreateType` |
+| PUT | `/types/{id}` | Change a type's fields and review cycle | admin | Proposed | `useUpdateType` |
+| GET | `/audit?action=&page=&size=` | Audit events, newest first | admin | Proposed | `useAudit` |
+| GET | `/audit/check` | Verify the audit hash chain | admin | Proposed | `useChainCheck` |
+| GET | `/analytics?days=` | Usage, outcomes, trust, overdue items | admin | Proposed | `useAnalytics` |
+| GET | `/search` | Ranked passages (spec D6) | everyone | Not planned yet | — |
+
+"Who" is what the frontend shows the action to; the backend decides and answers 401/403/404.
 
 ## Errors (D6 §3)
 
@@ -111,6 +142,28 @@ Status codes: 401, 403, 404 (also for hidden items), 409 (state refuses the move
 - `citations` lists the passages the answer really cites after the answer check (D7 §1). A marker that points to no passage is left out of `citations` and counted in `removedCitations`; the frontend then hides that marker.
 - `trust` is the backend's `TrustScore` (badge thresholds 0.75 and 0.50; `LOW` shows a warning).
 - An error before the stream starts (401, 403, 503, …) is a normal JSON error response, not a stream.
+
+## Review reminders (added by backend Step 16)
+
+Each night the worker flags published items whose review date has passed as `DUE_FOR_REVIEW` (D4 §4), lowers their trust score, and sends their owner one notification.
+
+`POST /items/{id}/confirm` — the item is still valid: `DUE_FOR_REVIEW` → `PUBLISHED`, with a new review date (today + the type's cycle). No body. Answers the item, as `GET /items/{id}` does.
+
+`POST /items/{id}/retire` — `PUBLISHED` or `DUE_FOR_REVIEW` → `ARCHIVED`; the item leaves search at once. No body. Answers the item.
+
+- Both are for the item's owner, or an `admin` who may see the item: 403 for anyone else who may see it, 404 if the policy hides it.
+- 409 when the state does not allow it (for example confirming an item that is not due).
+
+`GET /notifications` — the signed-in user's own notifications, newest first (at most 50):
+
+```json
+{ "unread": 1,
+  "items": [{ "id": "…", "kind": "REVIEW_DUE", "itemId": "…",
+              "message": "\"Mail server failover\" is due for review. Confirm that it is still valid, or retire it.",
+              "createdAt": "2026-12-31T00:00:05Z", "read": false }] }
+```
+
+`POST /notifications/{id}/read` — 204; reading it again changes nothing. 404 if it is not the user's.
 
 ## Administration (Step 17)
 
