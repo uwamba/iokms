@@ -38,6 +38,9 @@ Test users in the dev realm (development only):
 
 `npm run dev` needs the backend running on port 8080; `npm run dev:mock` needs only Keycloak.
 
+All test accounts, the Keycloak admin login and the dev service credentials are listed in
+[docs/test-users.md](../docs/test-users.md).
+
 ## Scripts
 
 | Command                           | What it does                                                                                 |

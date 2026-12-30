@@ -217,5 +217,5 @@ All need the `admin` realm role (403 otherwise).
 
 ## Roles in the dev realm
 
-`reader`, `author`, `reviewer`, `admin` (realm roles, in the access token's `realm_access.roles`). Test users: alice (author), bob (reviewer), diane (admin).
+`reader`, `author`, `reviewer`, `admin` (realm roles, in the access token's `realm_access.roles`). Test users: alice (author), bob (reviewer), diane (admin); passwords and more in [test-users.md](test-users.md).
 The frontend uses them only to show or hide buttons; the backend decides.
