@@ -1,0 +1,71 @@
+{
+  "realm": "iokms",
+  "displayName": "IOKMS (development)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "roles": {
+    "realm": [
+      { "name": "reader", "description": "Reads and asks questions" },
+      { "name": "author", "description": "Creates and edits knowledge items" },
+      { "name": "reviewer", "description": "Approves or rejects submitted items" },
+      { "name": "admin", "description": "Manages departments, types and audit" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "iokms-web",
+      "name": "IOKMS web app",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@iokms.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Uwase",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "alice", "temporary": false }],
+      "realmRoles": ["reader", "author"]
+    },
+    {
+      "username": "bob",
+      "email": "bob@iokms.test",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Mugisha",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "bob", "temporary": false }],
+      "realmRoles": ["reader", "reviewer"]
+    },
+    {
+      "username": "diane",
+      "email": "diane@iokms.test",
+      "emailVerified": true,
+      "firstName": "Diane",
+      "lastName": "Ingabire",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "diane", "temporary": false }],
+      "realmRoles": ["reader", "admin"]
+    }
+  ]
+}

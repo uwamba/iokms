@@ -1,0 +1,18 @@
+# Development only: Keycloak with the IOKMS realm imported at start.
+# Start: docker compose -f deployment/compose/compose.dev.yml up -d
+# Admin console: http://localhost:8180 (admin / admin). Test users: alice/alice, bob/bob.
+# The full stack (PostgreSQL, MinIO, Redis, Ollama, OpenLDAP, Nginx) arrives in Step 18.
+name: iokms-dev
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ['start-dev', '--import-realm', '--http-port=8180']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: 'true'
+    ports:
+      - '127.0.0.1:8180:8180'
+    volumes:
+      - ../keycloak/iokms-realm.json:/opt/keycloak/data/import/iokms-realm.json:ro
