@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs findings that are accepted on purpose.
+  Each exclusion must name the class and the bug pattern, and say why.
+-->
+<FindBugsFilter>
+    <!--
+      The API is stateless and uses no cookies: every call carries a bearer token in the
+      Authorization header, which another site cannot make the browser attach. CSRF needs
+      ambient credentials (cookies), so there is nothing to protect (spec D8; Spring Security
+      reference, "When to use CSRF protection").
+    -->
+    <Match>
+        <Class name="rw.ulk.iokms.shared.adapter.in.web.SecurityConfig"/>
+        <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+    </Match>
+    <!--
+      Services keep their injected ports on purpose: a port is a shared service, not data that could
+      leak. SpotBugs guesses some ports are "mutable" only from their method names (append, add, push,
+      replace, remove, put). Only fields of these port types are excluded, so the check stays on for
+      everything else, including real collections.
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Or>
+            <Field type="rw.ulk.iokms.audit.domain.AuditLog"/>
+            <Field type="rw.ulk.iokms.jobs.application.Outbox"/>
+            <Field type="rw.ulk.iokms.jobs.application.JobQueue"/>
+            <Field type="rw.ulk.iokms.ingestion.application.ChunkIndex"/>
+            <Field type="rw.ulk.iokms.ingestion.application.FileStore"/>
+        </Or>
+    </Match>
+
+    <!--
+      The prompt marks each passage with <passage> tags so the model can tell reference text from
+      the question (spec D7 §1). Nothing parses it as XML. The real risk, prompt injection, is
+      handled by PromptBuilder.defuse: any text that could close a passage or open a fake
+      question is neutralised, and PromptBuilderTest proves it for passages and the question.
+    -->
+    <Match>
+        <Class name="rw.ulk.iokms.assistant.domain.PromptBuilder"/>
+        <Bug pattern="POTENTIAL_XML_INJECTION"/>
+    </Match>
+</FindBugsFilter>

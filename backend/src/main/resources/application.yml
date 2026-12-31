@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: iokms
+  datasource:
+    url: ${IOKMS_DB_URL:jdbc:postgresql://localhost:5432/iokms}
+    username: ${IOKMS_DB_USER:iokms}
+    password: ${IOKMS_DB_PASSWORD:iokms}
+  jpa:
+    # Flyway owns the schema (spec D5 §4); Hibernate must never change it
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      # Job queue (spec D1 §2); only the worker role uses it
+      host: ${IOKMS_REDIS_HOST:localhost}
+      port: ${IOKMS_REDIS_PORT:6379}
+  servlet:
+    multipart:
+      # Uploads (spec D8 §1): at most 50 MB per file; a little more for the form around it
+      max-file-size: 50MB
+      max-request-size: 51MB
+  task:
+    scheduling:
+      pool:
+        # The worker's relay and job loops run side by side
+        size: 2
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak realm (spec D1 §4); the dev realm runs from scripts/dev-keycloak.sh
+          issuer-uri: ${IOKMS_OIDC_ISSUER:http://localhost:8180/realms/iokms}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # The API role does not use Redis, so its health must not depend on it
+    redis:
+      enabled: false
+
+iokms:
+  worker:
+    # Run as the worker (outbox relay + job runner); off until the first handler exists (Step 12)
+    enabled: ${IOKMS_WORKER_ENABLED:false}
+  files:
+    # The file server's shared folder (spec D1 §4), mounted at the same path on the API and worker
+    root: ${IOKMS_FILES_ROOT:${user.home}/.local/share/iokms-dev/files}
+  review:
+    # The nightly review check (spec D4 §4): flag items past their review date, tell the owners
+    nightly-cron: ${IOKMS_REVIEW_CRON:0 0 2 * * *}
+    zone: ${IOKMS_REVIEW_ZONE:Africa/Kigali}
+  analytics:
+    # Days in the analytics screen start and end in this zone
+    zone: ${IOKMS_ANALYTICS_ZONE:Africa/Kigali}
+  chat:
+    # The local chat model (spec D1 §2); only allowed passages are ever sent to it
+    model: ${IOKMS_CHAT_MODEL:qwen2.5:3b}
