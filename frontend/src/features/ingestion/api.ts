@@ -13,6 +13,9 @@ export type PipelineStep = (typeof PIPELINE_STEPS)[number]
 
 export const ingestionJobSchema = z.object({
   id: z.string(),
+  /** Missing on servers before the "Reading uploaded files" addition: Open and Read are hidden. */
+  fileId: z.string().optional(),
+  contentType: z.string().optional(),
   itemId: z.string(),
   fileName: z.string(),
   sizeBytes: z.number().int().nonnegative(),
@@ -68,5 +71,24 @@ export function useUploadFile(itemId: string) {
       return api.upload(`/items/${encodeURIComponent(itemId)}/files`, form, uploadAcceptedSchema)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ingestionKeys.forItem(itemId) }),
+  })
+}
+
+/** One passage cut from a file by the pipeline (GET /files/{fileId}/passages). */
+export const passageSchema = z.object({
+  index: z.number().int().nonnegative(),
+  heading: z.string().nullable(),
+  text: z.string(),
+})
+export type FilePassage = z.infer<typeof passageSchema>
+
+/** The knowledge extracted from a file; loaded only when the reader opens it. */
+export function useFilePassages(fileId: string | undefined, enabled: boolean) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['files', fileId, 'passages'],
+    queryFn: () =>
+      api.get(`/files/${encodeURIComponent(fileId ?? '')}/passages`, z.array(passageSchema)),
+    enabled: enabled && fileId !== undefined,
   })
 }
