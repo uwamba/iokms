@@ -28,6 +28,8 @@ in a browser; "Proposed" means only the frontend mock serves it so far.
 | POST | `/items/{id}/files` | Upload a file (202 + job id) | author | Built | `features/ingestion/api.ts` (`useUploadFile`) |
 | GET | `/items/{id}/ingestions` | The item's ingestion jobs | everyone | Built | `useItemIngestions` (polled) |
 | GET | `/ingestions/{jobId}` | One ingestion job | everyone | Built | (not used yet) |
+| GET | `/files/{fileId}` | Download the original file | who can see the item | Proposed | `features/ingestion/api.ts` (`downloadFile`) |
+| GET | `/files/{fileId}/passages` | The passages extracted from the file ("read as knowledge") | who can see the item | Proposed | `useFilePassages` |
 | POST | `/ask` | Streamed answer (`text/event-stream`) | everyone | Built | `features/ask/askStream.ts` |
 | GET | `/departments` | Departments with type counts | admin | Proposed | `features/admin/api.ts` (`useDepartments`) |
 | POST | `/departments/{id}/types` | New knowledge type (201) | admin | Proposed | `useCreateType` |
@@ -35,6 +37,12 @@ in a browser; "Proposed" means only the frontend mock serves it so far.
 | GET | `/audit?action=&page=&size=` | Audit events, newest first | admin | Proposed | `useAudit` |
 | GET | `/audit/check` | Verify the audit hash chain | admin | Proposed | `useChainCheck` |
 | GET | `/analytics?days=` | Usage, outcomes, trust, overdue items | admin | Proposed | `useAnalytics` |
+| GET | `/users?query=&page=&size=` | Users with roles, department and clearance | admin | Proposed | `features/admin/users.ts` (`useUsers`) |
+| GET | `/users/{id}` | One user | admin | Proposed | `useUser` |
+| POST | `/users` | Create a user (201) | admin | Proposed | `useCreateUser` |
+| PUT | `/users/{id}` | Change name, email, roles, department, clearance, groups, enabled | admin | Proposed | `useUpdateUser` |
+| DELETE | `/users/{id}` | Delete a user (204) | admin | Proposed | `useDeleteUser` |
+| POST | `/users/{id}/password` | Set a new temporary password (204) | admin | Proposed | `useResetPassword` |
 | GET | `/search` | Ranked passages (spec D6) | everyone | Not planned yet | — |
 
 "Who" is what the frontend shows the action to; the backend decides and answers 401/403/404.
@@ -119,6 +127,16 @@ Status codes: 401, 403, 404 (also for hidden items), 409 (state refuses the move
 - `error` is plain words for the user, never a stack trace. `chunkCount` is set when `SUCCEEDED`.
 - A refused file answers 422 with `details: [{ "field": "file", "reason": "…" }]`. The frontend checks the same limits first: at most 50 MB; types PDF, DOCX, ODT, TXT, MD, HTML, CSV.
 
+### Reading uploaded files (proposed)
+
+`IngestionJob` gains `fileId` (the stored file) and `contentType` (e.g. `application/pdf`); both may
+be missing from older servers, and the web app then hides the Open and Read buttons.
+
+| Call | Answer |
+|---|---|
+| `GET /files/{fileId}` | The original bytes with `Content-Type` and `Content-Disposition: inline; filename="…"`. Same access rule as the file's item (404 when hidden). |
+| `GET /files/{fileId}/passages` | `[{ "index": 0, "heading": "Leave carry-over" or null, "text": "…" }]` — the chunks made by the pipeline, in order. Empty until the job reaches `CHUNK`. |
+
 ## Ask (Step 15)
 
 `POST /ask` with `{ "question": "…" }` and `Accept: text/event-stream`. The answer is server-sent events (D6 §2), in this order:
@@ -190,6 +208,38 @@ All need the `admin` realm role (403 otherwise).
 | `fields[i].key` | `is used by another field` | `KnowledgeType`: unique keys |
 | `fields[i].choices` | `needs at least one choice` / `may only be set for a choice field` / `must not repeat or be blank` | `FieldDefinition` choices rules |
 | `fields[i].key` | `cannot change once items may use it` | on `PUT`: a key already in the type keeps its value; labels may be renamed |
+
+### Users (proposed)
+
+Accounts live in Keycloak (sign-in, roles); department and clearance live in the backend's
+`app_user`. The backend keeps both in step: the web app never calls Keycloak's admin API itself.
+In production with a directory (OpenLDAP or Active Directory), names, emails and passwords come
+from the directory; the backend may then refuse create, delete and password calls with 409
+`code: "DIRECTORY_MANAGED"`.
+
+`User`:
+
+```json
+{ "id": "852536bd-…", "username": "alice", "firstName": "Alice", "lastName": "Uwase",
+  "displayName": "Alice Uwase", "email": "alice@iokms.test", "enabled": true,
+  "roles": ["author", "reader"], "departmentId": "…" , "departmentName": "IT",
+  "clearance": "CONFIDENTIAL", "groups": ["managers"] }
+```
+
+`departmentId` and `departmentName` are null when no department is assigned. `roles` are realm
+roles among `reader`, `author`, `reviewer`, `admin`. `groups` are the directory groups used by
+`GROUPS` visibility.
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /users?query=&page=0&size=20` | — | `{ "users": [User], "total" }`; `query` matches username, name or email |
+| `GET /users/{id}` | — | `User` |
+| `POST /users` | `{ username, firstName, lastName, email, password, roles, departmentId, clearance, groups }` | 201 `User`; the password is temporary (changed at first sign-in) |
+| `PUT /users/{id}` | `{ firstName, lastName, email, enabled, roles, departmentId, clearance, groups }` | `User` |
+| `DELETE /users/{id}` | — | 204; 409 `SELF_DELETE` for your own account |
+| `POST /users/{id}/password` | `{ password }` | 204; the new password is temporary |
+
+422 `details` fields: `username` (`is required`, `must be 3–30 lowercase letters, digits, dots or dashes`, `is already taken`), `email` (`must be an email address`, `is already used`), `firstName`/`lastName` (`is required`), `password` (`must be at least 8 characters`), `roles` (`needs at least one role`). Removing your own `admin` role answers 409 `SELF_DEMOTE`.
 
 ### Audit log (D5 §5)
 

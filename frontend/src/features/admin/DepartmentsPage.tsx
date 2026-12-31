@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 
 import { useTypes, type KnowledgeType } from '../types/api'
 import { useDepartments, type Department } from './api'
+import { isMissingEndpoint } from './missingEndpoint'
 
 /** Departments and the knowledge types each one defines (spec D2 §3: types are data). */
 export function DepartmentsPage() {
@@ -23,8 +24,11 @@ export function DepartmentsPage() {
         description="Each department defines its own kinds of knowledge, their fields and how often they are reviewed. No code change is needed."
       />
       {(departments.isPending || types.isPending) && <TableSkeleton label="Loading departments" />}
-      {departments.isError && (
+      {departments.isError && !isMissingEndpoint(departments.error) && (
         <ErrorMessage error={departments.error} onRetry={() => void departments.refetch()} />
+      )}
+      {departments.isError && isMissingEndpoint(departments.error) && types.isSuccess && (
+        <TypesWithoutDepartments types={types.data} />
       )}
       {types.isError && <ErrorMessage error={types.error} onRetry={() => void types.refetch()} />}
       {departments.isSuccess &&
@@ -116,5 +120,44 @@ function DepartmentCard({
         </ul>
       )}
     </section>
+  )
+}
+
+/**
+ * The server has GET /api/types but not GET /api/departments yet: still show the types,
+ * grouped by their department id, so the page is useful and says what is missing.
+ */
+function TypesWithoutDepartments({ types }: { readonly types: readonly KnowledgeType[] }) {
+  const groups = new Map<string, KnowledgeType[]>()
+  for (const type of types) {
+    groups.set(type.departmentId, [...(groups.get(type.departmentId) ?? []), type])
+  }
+  return (
+    <div className="space-y-4">
+      <p
+        role="note"
+        className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground"
+      >
+        Department names are not available on this server yet (GET /api/departments → 404), so types
+        are grouped by department id. Creating and saving types also needs the server.
+      </p>
+      {groups.size === 0 ? (
+        <EmptyState icon={Building2} title="No knowledge types yet" />
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-2">
+          {[...groups].map(([departmentId, departmentTypes]) => (
+            <DepartmentCard
+              key={departmentId}
+              department={{
+                id: departmentId,
+                name: `Department …${departmentId.slice(-4)}`,
+                typeCount: departmentTypes.length,
+              }}
+              types={departmentTypes}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

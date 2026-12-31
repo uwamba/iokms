@@ -9,6 +9,8 @@ import { TableSkeleton } from '@/components/TableSkeleton'
 import { ITEM_STATUSES } from '../items/api'
 import { STATUS_LABELS } from '../items/lifecycle'
 import { useAnalytics, type Analytics } from './api'
+import { FeatureUnavailable } from './FeatureUnavailable'
+import { isMissingEndpoint, requestIdOf } from './missingEndpoint'
 import { outcomeParts, trustRows } from './chartData'
 import { BarList, QuestionsChart, SegmentedBar } from './charts'
 
@@ -23,9 +25,16 @@ export function AnalyticsPage() {
         description="How people use IOKMS, how well it answers, and which knowledge needs attention."
       />
       {analytics.isPending && <TableSkeleton label="Loading analytics" />}
-      {analytics.isError && (
-        <ErrorMessage error={analytics.error} onRetry={() => void analytics.refetch()} />
-      )}
+      {analytics.isError &&
+        (isMissingEndpoint(analytics.error) ? (
+          <FeatureUnavailable
+            feature="Analytics"
+            endpoint="GET /api/analytics"
+            requestId={requestIdOf(analytics.error)}
+          />
+        ) : (
+          <ErrorMessage error={analytics.error} onRetry={() => void analytics.refetch()} />
+        ))}
       {analytics.isSuccess && <AnalyticsView data={analytics.data} />}
     </div>
   )

@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils'
 
 import { useAudit, useChainCheck, type ChainCheck } from './api'
 import { describeChainCheck } from './describeChainCheck'
+import { FeatureUnavailable } from './FeatureUnavailable'
+import { isMissingEndpoint, requestIdOf } from './missingEndpoint'
 
 const PAGE_SIZE = 50
 const HEAD =
@@ -80,7 +82,17 @@ export function AuditPage() {
         </Button>
         <div className="w-full" aria-live="polite">
           {check.isSuccess && <CheckResult check={check.data} />}
-          {check.isError && <ErrorMessage error={check.error} />}
+          {check.isError &&
+            (isMissingEndpoint(check.error) ? (
+              <p
+                role="alert"
+                className="mt-1 rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+              >
+                The tamper check is not available on this server yet (GET /api/audit/check → 404).
+              </p>
+            ) : (
+              <ErrorMessage error={check.error} />
+            ))}
         </div>
       </section>
 
@@ -128,7 +140,16 @@ export function AuditPage() {
       </form>
 
       {audit.isPending && <TableSkeleton label="Loading audit log" />}
-      {audit.isError && <ErrorMessage error={audit.error} onRetry={() => void audit.refetch()} />}
+      {audit.isError &&
+        (isMissingEndpoint(audit.error) ? (
+          <FeatureUnavailable
+            feature="The audit log"
+            endpoint="GET /api/audit"
+            requestId={requestIdOf(audit.error)}
+          />
+        ) : (
+          <ErrorMessage error={audit.error} onRetry={() => void audit.refetch()} />
+        ))}
       {audit.isSuccess &&
         (audit.data.events.length === 0 ? (
           <EmptyState icon={ScrollText} title="No events match">

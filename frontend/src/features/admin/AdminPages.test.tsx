@@ -266,3 +266,56 @@ describe('analytics', () => {
     expect(screen.getByText('Answered with sources').previousSibling).toHaveTextContent('–')
   })
 })
+
+describe('when the server does not offer an admin feature yet (404)', () => {
+  const missing = () =>
+    HttpResponse.json(
+      { code: 'NOT_FOUND', message: 'Not Found', requestId: 'req-404', details: [] },
+      { status: 404 },
+    )
+
+  beforeEach(() => {
+    signInAs(DIANE)
+  })
+
+  it('analytics explains that the feature is not available yet', async () => {
+    server.use(http.get('*/api/analytics', missing))
+    renderRoute('/admin/analytics')
+    expect(
+      await screen.findByText('Analytics is not available on this server yet'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('GET /api/analytics → 404 · reference req-404')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('the audit log and its tamper check explain it too', async () => {
+    server.use(http.get('*/api/audit', missing), http.get('*/api/audit/check', missing))
+    const { user } = renderRoute('/admin/audit')
+    expect(
+      await screen.findByText('The audit log is not available on this server yet'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Verify chain' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The tamper check is not available on this server yet',
+    )
+  })
+
+  it('departments still lists the types, grouped by department id', async () => {
+    server.use(http.get('*/api/departments', missing))
+    renderRoute('/admin/departments')
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Department names are not available on this server yet',
+    )
+    const hr = screen.getByRole('region', { name: 'Department …d-hr' })
+    expect(within(hr).getByRole('link', { name: /Policy/ })).toBeInTheDocument()
+  })
+
+  it('saving a type says that saving is not available yet', async () => {
+    server.use(http.put('*/api/types/:id', missing))
+    const { user } = renderRoute('/admin/types/t-dr')
+    await user.click(await screen.findByRole('button', { name: 'Save type' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Saving knowledge types is not available on this server yet, so nothing was saved. Reference req-404.',
+    )
+  })
+})

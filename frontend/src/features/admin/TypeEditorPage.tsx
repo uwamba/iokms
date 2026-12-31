@@ -16,6 +16,7 @@ import { DynamicField } from '../items/DynamicField'
 import { FormField } from '../items/FormField'
 import { FIELD_TYPES, useTypes, type KnowledgeType } from '../types/api'
 import { useCreateType, useDepartments, useUpdateType, type TypeInput } from './api'
+import { isMissingEndpoint, requestIdOf } from './missingEndpoint'
 import { editorReducer, toEditorState, type Action, type EditorField } from './typeEditorState'
 import {
   draftFromType,
@@ -132,7 +133,18 @@ function TypeEditor({ heading, subheading, initial, onSave }: TypeEditorProps) {
         {subheading && <p className="text-muted-foreground">{subheading}</p>}
       </div>
 
-      {saveError !== null && <ErrorMessage error={saveError} />}
+      {saveError !== null &&
+        (isMissingEndpoint(saveError) ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground"
+          >
+            Saving knowledge types is not available on this server yet, so nothing was saved.
+            {requestIdOf(saveError) && ` Reference ${requestIdOf(saveError) ?? ''}.`}
+          </p>
+        ) : (
+          <ErrorMessage error={saveError} />
+        ))}
       {problems > 0 && (
         <p role="alert" className="text-sm text-destructive">
           {problems === 1 ? '1 problem needs fixing' : `${problems} problems need fixing`} before
